@@ -730,6 +730,35 @@ function runM3U8(t){
 function loadHistory(){
   try{ return JSON.parse(localStorage.getItem("gdb_history")||"[]"); }catch(e){ return []; }
 }
+/* ---------------- storage migration (issue #7) ---------------- */
+/* v1.1.0 renamed the web storage keys (history "ghost-dl-history" ->
+   "gdb_history", theme "gdl_theme" -> "gdb_theme"), so history saved by
+   older web versions no longer showed up. One-time, non-destructive
+   migration: only runs when the new key is empty/missing, copies the
+   valid old entries over, and NEVER deletes the old key (it stays as a
+   fallback). "gdb_today" / "gdb_scheduled" have no legacy counterpart —
+   both were introduced in v1.1.0 — so there is nothing to migrate for them.
+   Old and new history entries share the same shape
+   ({name, url, size, date}), so no conversion is needed. */
+function migrateLegacyStorage(){
+  try{
+    var cur=JSON.parse(localStorage.getItem("gdb_history")||"[]");
+    if(!Array.isArray(cur)) cur=[];
+    if(cur.length===0){
+      var old=JSON.parse(localStorage.getItem("ghost-dl-history")||"[]");
+      if(Array.isArray(old) && old.length){
+        localStorage.setItem("gdb_history", JSON.stringify(old.slice(0,50)));
+      }
+    }
+  }catch(e){}
+  try{
+    if(!localStorage.getItem("gdb_theme")){
+      var oldTheme=localStorage.getItem("gdl_theme");
+      if(oldTheme==="light"||oldTheme==="dark") localStorage.setItem("gdb_theme", oldTheme);
+    }
+  }catch(e){}
+}
+migrateLegacyStorage();
 function saveHistoryEntry(t){
   if(t.kind==="youtube") return;
   var h=loadHistory();
