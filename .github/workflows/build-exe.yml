@@ -31,3 +31,4 @@ jobs:
         with:
           name: GhostDownloaderBangla-Windows
           path: desktop/dist/*.exe
+          retention-days: 3
