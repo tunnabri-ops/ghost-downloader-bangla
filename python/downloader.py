@@ -20,7 +20,7 @@ import subprocess
 import threading
 import time
 from datetime import date, datetime
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 
@@ -62,8 +62,25 @@ def format_eta(seconds):
 
 
 def filename_from_url(url):
-    name = url.split("?")[0].rstrip("/").rsplit("/", 1)[-1]
-    name = re.sub(r"[^A-Za-z0-9._\- ]+", "_", name) or "download"
+    """Best-effort file name from a URL's last path segment.
+
+    Percent-escapes are decoded (so ``%E0%A6%AC%E0%A6%82%E0%A6%B2%E0%A6%BE.mp4``
+    keeps its Bangla name instead of becoming underscores), the query and
+    fragment are dropped, and characters that are illegal in file names on
+    Windows or POSIX are replaced with ``_``. Falls back to ``"download"``
+    when the URL carries no usable name.
+    """
+    if not url or not isinstance(url, str):
+        return "download"
+    path = urlparse(url).path if "://" in url else url.split("#", 1)[0].split("?", 1)[0]
+    name = path.rstrip("/").rsplit("/", 1)[-1]
+    name = unquote(name)
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", name)
+    # Windows silently strips trailing dots/spaces; do it up front so the
+    # name shown in the UI matches the name actually written to disk.
+    name = name.strip().rstrip(". ")
+    if name in ("", ".", ".."):
+        return "download"
     return name
 
 

@@ -14,6 +14,7 @@ from downloader import (
     DailyTotals,
     SpeedSamples,
     extract_download_url,
+    filename_from_url,
     is_video_site_url,
     parse_schedule_time,
     seconds_until_run,
@@ -59,6 +60,53 @@ class TestClipboardUrlDetection(unittest.TestCase):
 
     def test_ftp_is_not_a_download_link(self):
         self.assertIsNone(extract_download_url("ftp://example.com/file.zip"))
+
+
+class TestFilenameFromUrl(unittest.TestCase):
+    def test_plain_name_and_query_stripped(self):
+        self.assertEqual(
+            filename_from_url("https://example.com/files/movie.mp4?token=abc"),
+            "movie.mp4",
+        )
+
+    def test_fragment_stripped(self):
+        self.assertEqual(
+            filename_from_url("https://example.com/files/movie.mp4#t=30"),
+            "movie.mp4",
+        )
+
+    def test_percent_escapes_decoded(self):
+        self.assertEqual(
+            filename_from_url("https://example.com/my%20file%20(1).zip"),
+            "my file (1).zip",
+        )
+
+    def test_bangla_name_kept(self):
+        # "বাংলা.mp4" percent-encoded, as browsers send it.
+        self.assertEqual(
+            filename_from_url(
+                "https://example.com/%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE.mp4"
+            ),
+            "বাংলা.mp4",
+        )
+
+    def test_illegal_characters_replaced(self):
+        self.assertEqual(
+            filename_from_url("https://example.com/a%3Ab%2Fc%5Cd.zip"),
+            "a_b_c_d.zip",
+        )
+
+    def test_trailing_dots_and_spaces_removed(self):
+        self.assertEqual(
+            filename_from_url("https://example.com/file.zip...%20"),
+            "file.zip",
+        )
+
+    def test_no_name_falls_back(self):
+        self.assertEqual(filename_from_url("https://example.com/"), "download")
+        self.assertEqual(filename_from_url("https://example.com"), "download")
+        self.assertEqual(filename_from_url(""), "download")
+        self.assertEqual(filename_from_url(None), "download")
 
 
 class TestVideoSiteDetection(unittest.TestCase):
