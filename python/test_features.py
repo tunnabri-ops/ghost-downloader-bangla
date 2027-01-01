@@ -18,6 +18,7 @@ from downloader import (
     is_video_site_url,
     parse_schedule_time,
     seconds_until_run,
+    unique_dest_path,
 )
 
 
@@ -107,6 +108,49 @@ class TestFilenameFromUrl(unittest.TestCase):
         self.assertEqual(filename_from_url("https://example.com"), "download")
         self.assertEqual(filename_from_url(""), "download")
         self.assertEqual(filename_from_url(None), "download")
+
+
+class TestUniqueDestPath(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dest = os.path.join(self.tmp.name, "movie.mp4")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _touch(self, path):
+        with open(path, "wb") as f:
+            f.write(b"x")
+
+    def test_free_path_returned_unchanged(self):
+        self.assertEqual(unique_dest_path(self.dest), self.dest)
+
+    def test_finished_file_is_not_overwritten(self):
+        self._touch(self.dest)
+        self.assertEqual(
+            unique_dest_path(self.dest),
+            os.path.join(self.tmp.name, "movie (1).mp4"),
+        )
+
+    def test_counter_skips_taken_names(self):
+        self._touch(self.dest)
+        self._touch(os.path.join(self.tmp.name, "movie (1).mp4"))
+        self.assertEqual(
+            unique_dest_path(self.dest),
+            os.path.join(self.tmp.name, "movie (2).mp4"),
+        )
+
+    def test_partial_chunked_download_resumes_in_place(self):
+        self._touch(self.dest)
+        self._touch(self.dest + ".part0")
+        self.assertEqual(unique_dest_path(self.dest), self.dest)
+
+    def test_extensionless_name(self):
+        dest = os.path.join(self.tmp.name, "README")
+        self._touch(dest)
+        self.assertEqual(
+            unique_dest_path(dest), os.path.join(self.tmp.name, "README (1)")
+        )
 
 
 class TestVideoSiteDetection(unittest.TestCase):

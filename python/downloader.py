@@ -84,6 +84,24 @@ def filename_from_url(url):
     return name
 
 
+def unique_dest_path(dest):
+    """Return *dest*, or ``name (1).ext``, ``name (2).ext`` ... if taken.
+
+    A finished file is never overwritten. The one exception is a partial
+    chunked download: when ``dest`` exists alongside ``dest.part0`` the
+    original path is returned so the download can resume its parts.
+    """
+    if not os.path.exists(dest) or os.path.exists(dest + ".part0"):
+        return dest
+    base, ext = os.path.splitext(dest)
+    n = 1
+    candidate = f"{base} ({n}){ext}"
+    while os.path.exists(candidate) and not os.path.exists(candidate + ".part0"):
+        n += 1
+        candidate = f"{base} ({n}){ext}"
+    return candidate
+
+
 class DownloadError(Exception):
     pass
 

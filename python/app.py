@@ -33,7 +33,7 @@ from downloader import (
     extract_download_url, format_size, format_speed, format_eta,
     is_m3u8_url, is_video_site_url, yt_dlp_available,
     download_with_yt_dlp, filename_from_url, DownloadError,
-    parse_schedule_time, seconds_until_run,
+    parse_schedule_time, seconds_until_run, unique_dest_path,
 )
 
 DOWNLOAD_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "GhostDownloaderBangla")
@@ -301,12 +301,8 @@ class MainWindow(QMainWindow):
             dest = os.path.join(DOWNLOAD_DIR, filename_from_url(url).replace(".m3u8", "") + ".ts")
         else:
             dest = os.path.join(DOWNLOAD_DIR, filename_from_url(url))
-        # Avoid overwriting a finished file.
-        base, ext = os.path.splitext(dest)
-        n = 1
-        while os.path.exists(dest) and not os.path.exists(dest + ".part0"):
-            dest = f"{base} ({n}){ext}"
-            n += 1
+        # Avoid overwriting a finished file (partial downloads resume).
+        dest = unique_dest_path(dest)
         task = Task(url, dest, on_progress=lambda t: self.bridge.updated.emit(t))
         self.tasks.append(task)
         self.add_row(task)
