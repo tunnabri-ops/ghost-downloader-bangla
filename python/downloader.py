@@ -13,6 +13,7 @@ Features:
 Only dependency: requests.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -31,9 +32,23 @@ USER_AGENT = "Ghost-Downloader-Bangla/1.1 (Python/requests)"
 APP_VERSION = "1.1.0"
 
 
+def _finite_number(value):
+    """float(value) when it is a real, finite number, else None."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def format_size(n):
-    """Bytes -> human readable string, e.g. 1536 -> '1.5 KB'."""
-    if n is None:
+    """Bytes -> human readable string, e.g. 1536 -> '1.5 KB'.
+
+    Unknown, negative or non-finite sizes render as '—' rather than a
+    nonsense value in the table.
+    """
+    n = _finite_number(n)
+    if n is None or n < 0:
         return "—"
     for unit in ("B", "KB", "MB", "GB", "TB"):
         if n < 1024:
@@ -43,15 +58,17 @@ def format_size(n):
 
 
 def format_speed(bps):
+    bps = _finite_number(bps)
     if bps is None or bps <= 0:
         return "—"
     return format_size(bps) + "/s"
 
 
 def format_eta(seconds):
+    seconds = _finite_number(seconds)
     if seconds is None:
         return "—"
-    seconds = int(seconds)
+    seconds = max(0, int(seconds))
     if seconds < 60:
         return f"{seconds}s"
     m, s = divmod(seconds, 60)
@@ -228,11 +245,22 @@ class SpeedSamples:
         self.samples = []
 
     def add(self, value):
-        self.samples.append(float(value or 0))
+        # A resumed download can briefly report a negative rate when its
+        # byte counter resets; clamp it so the graph never dips below 0.
+        number = _finite_number(value)
+        self.samples.append(max(0.0, number) if number is not None else 0.0)
         del self.samples[: max(0, len(self.samples) - self.max_len)]
 
     def values(self):
         return list(self.samples)
+
+    def peak(self):
+        return max(self.samples, default=0.0)
+
+    def average(self):
+        if not self.samples:
+            return 0.0
+        return sum(self.samples) / len(self.samples)
 
 
 class Task:

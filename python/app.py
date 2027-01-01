@@ -60,7 +60,7 @@ class SpeedGraph(QWidget):
             painter.setPen(QColor("#85958b"))
             painter.drawText(self.rect(), Qt.AlignCenter, "গতি গ্রাফ — ডাউনলোড চললে এখানে লাইন উঠবে")
             return
-        peak = max(values) or 1.0
+        peak = self.samples.peak() or 1.0
         width = self.width()
         height = self.height()
         step = width / (self.samples.max_len - 1)

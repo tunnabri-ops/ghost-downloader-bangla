@@ -15,6 +15,9 @@ from downloader import (
     SpeedSamples,
     extract_download_url,
     filename_from_url,
+    format_eta,
+    format_size,
+    format_speed,
     is_video_site_url,
     parse_schedule_time,
     seconds_until_run,
@@ -263,6 +266,50 @@ class TestSpeedSamples(unittest.TestCase):
         samples = SpeedSamples()
         samples.add(None)
         self.assertEqual(samples.values(), [0.0])
+
+    def test_negative_and_junk_clamped_to_zero(self):
+        samples = SpeedSamples()
+        samples.add(-500)
+        samples.add("fast")
+        samples.add(float("inf"))
+        self.assertEqual(samples.values(), [0.0, 0.0, 0.0])
+
+    def test_peak_and_average(self):
+        samples = SpeedSamples()
+        self.assertEqual(samples.peak(), 0.0)
+        self.assertEqual(samples.average(), 0.0)
+        for value in (100, 300, 200):
+            samples.add(value)
+        self.assertEqual(samples.peak(), 300.0)
+        self.assertEqual(samples.average(), 200.0)
+
+
+class TestFormatHelpers(unittest.TestCase):
+    def test_format_size_units(self):
+        self.assertEqual(format_size(0), "0 B")
+        self.assertEqual(format_size(512), "512 B")
+        self.assertEqual(format_size(1536), "1.5 KB")
+        self.assertEqual(format_size(5 * 1024 * 1024), "5.0 MB")
+
+    def test_format_size_unknown_or_bad(self):
+        self.assertEqual(format_size(None), "—")
+        self.assertEqual(format_size(-1), "—")
+        self.assertEqual(format_size(float("nan")), "—")
+        self.assertEqual(format_size("big"), "—")
+
+    def test_format_speed(self):
+        self.assertEqual(format_speed(2048), "2.0 KB/s")
+        self.assertEqual(format_speed(0), "—")
+        self.assertEqual(format_speed(-10), "—")
+        self.assertEqual(format_speed(None), "—")
+
+    def test_format_eta(self):
+        self.assertEqual(format_eta(45), "45s")
+        self.assertEqual(format_eta(125), "2m 5s")
+        self.assertEqual(format_eta(3725), "1h 2m")
+        self.assertEqual(format_eta(-5), "0s")
+        self.assertEqual(format_eta(None), "—")
+        self.assertEqual(format_eta(float("inf")), "—")
 
 
 if __name__ == "__main__":
